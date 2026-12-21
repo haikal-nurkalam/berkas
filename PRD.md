@@ -391,7 +391,7 @@ Do not create a general workflow engine until multiple tools actually need one.
 ## Error messages
 
 - `This file is not a valid PDF.`
-- `This PDF is password-protected. Enter the password or use another file.`
+- `This PDF is password-protected. Remove the password or use another file.`
 - `Select at least two PDF files to merge.`
 - `Choose at least one page.`
 - `The selected page range is outside this document.`

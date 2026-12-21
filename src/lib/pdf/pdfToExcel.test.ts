@@ -191,6 +191,7 @@ describe("extractExcelFromDocument", () => {
       "REPORT.PDF",
       [1, 2],
       (progress) => events.push(progress),
+      { ocr: false },
     );
 
     expect(result.fileName).toBe("REPORT.xlsx");

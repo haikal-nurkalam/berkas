@@ -133,7 +133,7 @@ test("shows readable range errors and rejects encrypted PDFs", async ({
   await page.goto("/tools/split-pdf");
   await page.locator('input[type="file"]').setInputFiles(fixtures.lockedPdf);
   await expect(queue.nth(0)).toContainText(
-    "This PDF is password-protected. Enter the password or use another file.",
+    "This PDF is password-protected. Remove the password or use another file.",
   );
   await expect(splitButton).toBeDisabled();
   await expect(

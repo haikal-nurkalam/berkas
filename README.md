@@ -42,7 +42,7 @@ npm run dev
 | Status | Tools |
 |---|---|
 | Available | Merge PDF, Split PDF, Compress PDF, Organize PDF, Extract PDF Pages, Delete PDF Pages, Rotate PDF, Images to PDF, PDF to Images, PDF to Text, Remove PDF Metadata, Watermark PDF, Add Page Numbers |
-| Beta | PDF to Excel (simple tables, one worksheet per page; scanned pages need OCR), DOCX to PDF (pages are JPEG images; text is not selectable and layout may differ from Word) |
+| Beta | PDF to Excel and PDF to CSV (simple tables, one sheet or CSV per page; scanned pages use local OCR), DOCX to PDF (pages are JPEG images; text is not selectable and layout may differ from Word) |
 | Coming soon (placeholder pages; PDF to Images already exports JPG, PNG, and WebP) | PDF to JPG, PDF to PNG, PDF to WebP, HTML to PDF |
 
 ## Privacy model
@@ -52,7 +52,9 @@ Supported operations must process files locally in the browser. Do not add an up
 - No file bytes through fetch, XHR, WebSocket, form submission, or a third-party SDK.
 - No file contents in analytics or error reports, and no file names or contents in URL parameters.
 - Do not persist documents in localStorage, sessionStorage, IndexedDB, or Cache Storage by default.
-- Heavy libraries (pdf-lib, PDF.js, docx-preview, html2canvas, jszip) are lazy-loaded per route; PDF.js workers are bundled as local assets, with no CDN or third-party requests.
+- Heavy libraries (pdf-lib, PDF.js, docx-preview, html2canvas, jszip, tesseract.js) are lazy-loaded per route; PDF.js workers are bundled as local assets, with no CDN or third-party requests.
+- OCR worker, WASM core, and `eng`/`ind` traineddata are served locally from `public/ocr`. Tesseract runs with `cacheMethod: "none"`, so it does not write to IndexedDB.
+- PDF to Excel and PDF to CSV can open password-protected PDFs with a user-supplied password. The password stays in memory, is never sent, and is cleared on remove or reset.
 
 ## Privacy verification
 
@@ -71,7 +73,9 @@ For each flow the audit asserts that no file data leaves the browser: only same-
 
 DOCX to PDF loads `docx-preview`, `html2canvas`, and `jszip` on first use, removes drawings that point at external or missing images before rendering, strips external `href`/`src` values after rendering, and works offline after those assets load. The audit fixture contains an external hyperlink, an external image link, and an altChunk; none of those URLs is requested. Because html2canvas clones the page into a capture iframe, the browser re-requests the app's own static assets during conversion; the audit allows only same-origin `/assets/` GET/HEAD requests with no body.
 
-Not covered yet: Split PDF, Images to PDF, Organize PDF, and Extract/Delete/Rotate PDF are not in the automated network audit. There is no service worker yet, so a cold offline reload is not supported (QA-02).
+`tests/e2e/pdf-to-excel.spec.ts` covers PDF to Excel, PDF to CSV, and local OCR on a scanned table. It asserts that no external or body-carrying requests happen, and that localStorage, sessionStorage, and IndexedDB stay empty.
+
+Not covered yet: Split PDF, Images to PDF, Organize PDF, Extract/Delete/Rotate PDF, and PDF to Excel/PDF to CSV in `network-audit.spec.ts` are not in the main automated network audit. There is no service worker yet, so a cold offline reload is not supported (QA-02).
 
 Run it with `npm run test:e2e`. Manual check: open DevTools Network, clear requests, select a test file, run the operation, confirm no file-sized request or document data leaves the browser, then repeat offline after the app has loaded.
 

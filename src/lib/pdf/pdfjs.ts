@@ -35,7 +35,10 @@ function loadPdfJs() {
 
 function toPdfLoadError(error: unknown): PdfLoadError {
   const name = error instanceof Error ? error.name : "";
-  if (name === "PasswordException") return new PdfLoadError("encrypted");
+  if (name === "PasswordException") {
+    const code = (error as { code?: number } | null)?.code;
+    return new PdfLoadError(code === 2 ? "wrong-password" : "encrypted");
+  }
   if (
     name === "InvalidPDFException" ||
     name === "FormatError" ||
@@ -48,6 +51,7 @@ function toPdfLoadError(error: unknown): PdfLoadError {
 
 export async function openPdfDocument(
   file: File,
+  password?: string,
 ): Promise<PDFDocumentProxy> {
   if (file.size > MAX_PDF_FILE_BYTES) throw new PdfLoadError("too-large");
 
@@ -63,6 +67,7 @@ export async function openPdfDocument(
   const task = pdfjs.getDocument({
     data,
     useSystemFonts: true,
+    ...(password ? { password } : {}),
   });
   try {
     return await task.promise;

@@ -1,11 +1,17 @@
 import { EncryptedPDFError, PDFDocument } from "pdf-lib";
 
-export type PdfErrorCode = "invalid" | "encrypted" | "too-large" | "unknown";
+export type PdfErrorCode =
+  | "invalid"
+  | "encrypted"
+  | "wrong-password"
+  | "too-large"
+  | "unknown";
 
 export const PDF_ERROR_MESSAGES: Record<PdfErrorCode, string> = {
   invalid: "This file is not a valid PDF.",
   encrypted:
-    "This PDF is password-protected. Enter the password or use another file.",
+    "This PDF is password-protected. Remove the password or use another file.",
+  "wrong-password": "That password did not work. Check it and try again.",
   "too-large": "This file is too large for this browser to process safely.",
   unknown:
     "Something went wrong while reading this PDF. Your original file was not changed.",

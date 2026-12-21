@@ -82,7 +82,7 @@ test("shows readable errors for invalid and encrypted PDFs", async ({
   await expect(queue.nth(0)).toContainText("Ready");
   await expect(queue.nth(1)).toContainText("This file is not a valid PDF.");
   await expect(queue.nth(2)).toContainText(
-    "This PDF is password-protected. Enter the password or use another file.",
+    "This PDF is password-protected. Remove the password or use another file.",
   );
 
   await expect(mergeButton).toBeDisabled();

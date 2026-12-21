@@ -143,7 +143,7 @@ describe("mergePdfFiles", () => {
     expect(error).toBeInstanceOf(PdfLoadError);
     expect(error.code).toBe("encrypted");
     expect(error.message).toBe(
-      "This PDF is password-protected. Enter the password or use another file.",
+      "This PDF is password-protected. Remove the password or use another file.",
     );
   });
 });

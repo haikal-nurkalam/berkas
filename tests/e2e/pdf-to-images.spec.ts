@@ -318,7 +318,7 @@ test("shows readable errors for invalid files, encrypted PDFs, and bad ranges", 
   await page.locator('input[type="file"]').setInputFiles(fixtures.lockedPdf);
   await expect(queue).toHaveCount(1);
   await expect(queue.nth(0)).toContainText(
-    "This PDF is password-protected. Enter the password or use another file.",
+    "This PDF is password-protected. Remove the password or use another file.",
   );
   await expect(convertButton).toBeDisabled();
 

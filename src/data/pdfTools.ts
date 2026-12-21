@@ -19,6 +19,7 @@ export type ToolIcon =
   | "image"
   | "text"
   | "excel"
+  | "csv"
   | "code"
   | "metadata"
   | "watermark"
@@ -222,12 +223,24 @@ export const PDF_TOOLS: ToolDefinition[] = [
     slug: "pdf-to-excel",
     name: "PDF to Excel",
     description:
-      "Extract a simple table from each text-based PDF page into an Excel workbook.",
+      "Extract a simple table from each PDF page into an Excel workbook. Scanned pages use local OCR.",
     category: "convert-pdf",
     icon: "excel",
     status: "beta",
     accepts: PDF,
     route: "/tools/pdf-to-excel",
+    featured: false,
+  },
+  {
+    slug: "pdf-to-csv",
+    name: "PDF to CSV",
+    description:
+      "Extract a simple table from each PDF page into CSV files. Multiple pages are zipped.",
+    category: "convert-pdf",
+    icon: "csv",
+    status: "beta",
+    accepts: PDF,
+    route: "/tools/pdf-to-csv",
     featured: false,
   },
   {

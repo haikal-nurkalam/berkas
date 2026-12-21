@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { ToolProgress, ToolResult } from "../tools/types";
+import { recognizePage, terminateOcrWorker, type OcrTextItem } from "./ocr";
 import { NO_PAGES_MESSAGE } from "./organizePdf";
 import { PageRangeError } from "./pageRanges";
 import { closePdfDocument, openPdfDocument } from "./pdfjs";
@@ -24,9 +25,19 @@ export type PdfToExcelResult = ToolResult & {
 };
 
 export const NO_TEXT_MESSAGE =
-  "No selectable text was found in this PDF. Scanned pages need OCR, which is not supported yet.";
+  "No readable text was found in this PDF, even after OCR.";
+export const OCR_FAILED_MESSAGE =
+  "OCR could not read this PDF. Check that the scan is clear and try again.";
 const CREATE_EXCEL_FAILED_MESSAGE =
   "Something went wrong while creating the Excel file. Your original file was not changed.";
+
+export type ExtractDocumentOptions = {
+  ocr?: boolean;
+};
+
+export type TableRowOptions = {
+  cellGapTolerance?: number;
+};
 
 export class PdfToExcelError extends Error {
   constructor(message: string) {
@@ -54,7 +65,7 @@ type RawCell = {
   endX: number;
 };
 
-function normalizePages(pages: number[]): number[] {
+export function normalizePages(pages: number[]): number[] {
   return [...new Set(pages)]
     .filter((page) => Number.isInteger(page) && page >= 1)
     .sort((a, b) => a - b);
@@ -70,6 +81,7 @@ function median(values: number[]): number {
 // and horizontal gaps. This is intentionally tuned for simple, one-table pages.
 export function buildTableRows(
   items: readonly PdfTextItemLike[],
+  options: TableRowOptions = {},
 ): string[][] {
   const geometry: GeometryItem[] = [];
 
@@ -102,7 +114,9 @@ export function buildTableRows(
 
   const medianHeight = median(geometry.map((item) => item.height));
   const rowTolerance = Math.max(2, Math.min(6, medianHeight * 0.4));
-  const cellGapTolerance = Math.max(2, Math.min(4, medianHeight * 0.3));
+  const cellGapTolerance =
+    options.cellGapTolerance ??
+    Math.max(2, Math.min(4, medianHeight * 0.3));
   const sorted = [...geometry].sort(
     (a, b) => b.y - a.y || a.x - b.x,
   );
@@ -148,10 +162,20 @@ export function buildTableRows(
   ]);
 }
 
+function ocrItemToTextItem(item: OcrTextItem): PdfTextItemLike {
+  return {
+    str: item.str,
+    transform: [1, 0, 0, 1, item.x, item.y],
+    width: item.width,
+    height: item.height,
+  };
+}
+
 export async function extractTablesFromPdf(
   doc: PDFDocumentProxy,
   pages: number[],
   onProgress?: (progress: ToolProgress) => void,
+  options: ExtractDocumentOptions = {},
 ): Promise<{ pages: TablePage[]; emptyPages: number[] }> {
   const selected = normalizePages(pages);
   if (selected.length === 0) throw new PdfToExcelError(NO_PAGES_MESSAGE);
@@ -162,43 +186,70 @@ export async function extractTablesFromPdf(
   const total = selected.length;
   const tablePages: TablePage[] = [];
   const emptyPages: number[] = [];
+  const useOcr = options.ocr ?? false;
 
-  for (let index = 0; index < selected.length; index += 1) {
-    const pageNumber = selected[index];
-    onProgress?.({
-      completed: index,
-      total,
-      label: `Reading page ${pageNumber} (${index + 1} of ${total})…`,
-    });
+  try {
+    for (let index = 0; index < selected.length; index += 1) {
+      const pageNumber = selected[index];
+      onProgress?.({
+        completed: index,
+        total,
+        label: `Reading page ${pageNumber} (${index + 1} of ${total})…`,
+      });
 
-    const page = await doc.getPage(pageNumber);
-    let rows: string[][];
-    try {
-      const content = await page.getTextContent();
-      const items: PdfTextItemLike[] = [];
-      for (const item of content.items) {
-        if ("str" in item) {
-          items.push({
-            str: item.str,
-            transform: item.transform,
-            width: item.width,
-            height: item.height,
+      const page = await doc.getPage(pageNumber);
+      let rows: string[][];
+      try {
+        const content = await page.getTextContent();
+        const items: PdfTextItemLike[] = [];
+        for (const item of content.items) {
+          if ("str" in item) {
+            items.push({
+              str: item.str,
+              transform: item.transform,
+              width: item.width,
+              height: item.height,
+            });
+          }
+        }
+        rows = buildTableRows(items);
+      } finally {
+        page.cleanup();
+      }
+
+      if (rows.length === 0 && useOcr) {
+        onProgress?.({
+          completed: index,
+          total,
+          label: `Running OCR on page ${pageNumber} (${index + 1} of ${total})…`,
+        });
+        try {
+          const ocrItems = await recognizePage(doc, pageNumber, (progress) => {
+            onProgress?.({
+              completed: index,
+              total,
+              label: `Running OCR on page ${pageNumber} (${Math.round(progress * 100)}%)…`,
+            });
           });
+          rows = buildTableRows(ocrItems.map(ocrItemToTextItem), {
+            cellGapTolerance: 8,
+          });
+        } catch {
+          throw new PdfToExcelError(OCR_FAILED_MESSAGE);
         }
       }
-      rows = buildTableRows(items);
-    } finally {
-      page.cleanup();
+
+      if (rows.length === 0) emptyPages.push(pageNumber);
+      else tablePages.push({ pageNumber, rows });
+
+      onProgress?.({
+        completed: index + 1,
+        total,
+        label: `Extracted page ${pageNumber}`,
+      });
     }
-
-    if (rows.length === 0) emptyPages.push(pageNumber);
-    else tablePages.push({ pageNumber, rows });
-
-    onProgress?.({
-      completed: index + 1,
-      total,
-      label: `Extracted page ${pageNumber}`,
-    });
+  } finally {
+    if (useOcr) await terminateOcrWorker();
   }
 
   if (tablePages.length === 0) throw new PdfToExcelError(NO_TEXT_MESSAGE);
@@ -347,6 +398,7 @@ export async function extractExcelFromDocument(
   fileName: string,
   pages: number[],
   onProgress?: (progress: ToolProgress) => void,
+  options: ExtractDocumentOptions = {},
 ): Promise<PdfToExcelResult> {
   const selected = normalizePages(pages);
   if (selected.length === 0) throw new PdfToExcelError(NO_PAGES_MESSAGE);
@@ -372,6 +424,7 @@ export async function extractExcelFromDocument(
           label: progress.label,
         });
       },
+      { ocr: options.ocr ?? true },
     );
 
     onProgress?.({

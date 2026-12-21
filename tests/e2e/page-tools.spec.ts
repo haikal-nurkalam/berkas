@@ -253,7 +253,7 @@ test("shows readable errors for invalid and encrypted PDFs", async ({ page }) =>
     await page.getByRole("button", { name: "Remove fake.pdf" }).click();
     await page.locator('input[type="file"]').setInputFiles(fixtures.lockedPdf);
     await expect(queue).toContainText(
-      "This PDF is password-protected. Enter the password or use another file.",
+      "This PDF is password-protected. Remove the password or use another file.",
     );
   }
 });
