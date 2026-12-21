@@ -18,6 +18,7 @@ export type ToolIcon =
   | "rotate"
   | "image"
   | "text"
+  | "excel"
   | "code"
   | "metadata"
   | "watermark"
@@ -215,6 +216,18 @@ export const PDF_TOOLS: ToolDefinition[] = [
     status: "available",
     accepts: PDF,
     route: "/tools/pdf-to-text",
+    featured: false,
+  },
+  {
+    slug: "pdf-to-excel",
+    name: "PDF to Excel",
+    description:
+      "Extract a simple table from each text-based PDF page into an Excel workbook.",
+    category: "convert-pdf",
+    icon: "excel",
+    status: "beta",
+    accepts: PDF,
+    route: "/tools/pdf-to-excel",
     featured: false,
   },
   {

@@ -30,6 +30,7 @@ const AddPageNumbersPage = lazy(
   () => import("./pages/tools/AddPageNumbersPage"),
 );
 const PdfToTextPage = lazy(() => import("./pages/tools/PdfToTextPage"));
+const PdfToExcelPage = lazy(() => import("./pages/tools/PdfToExcelPage"));
 const CompressPdfPage = lazy(() => import("./pages/tools/CompressPdfPage"));
 const DocxToPdfPage = lazy(() => import("./pages/tools/DocxToPdfPage"));
 
@@ -139,6 +140,14 @@ export default function App() {
             element={
               <Suspense fallback={toolFallback}>
                 <PdfToTextPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="tools/pdf-to-excel"
+            element={
+              <Suspense fallback={toolFallback}>
+                <PdfToExcelPage />
               </Suspense>
             }
           />

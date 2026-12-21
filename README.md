@@ -42,7 +42,7 @@ npm run dev
 | Status | Tools |
 |---|---|
 | Available | Merge PDF, Split PDF, Compress PDF, Organize PDF, Extract PDF Pages, Delete PDF Pages, Rotate PDF, Images to PDF, PDF to Images, PDF to Text, Remove PDF Metadata, Watermark PDF, Add Page Numbers |
-| Beta | DOCX to PDF (pages are JPEG images; text is not selectable and layout may differ from Word) |
+| Beta | PDF to Excel (simple tables, one worksheet per page; scanned pages need OCR), DOCX to PDF (pages are JPEG images; text is not selectable and layout may differ from Word) |
 | Coming soon (placeholder pages; PDF to Images already exports JPG, PNG, and WebP) | PDF to JPG, PDF to PNG, PDF to WebP, HTML to PDF |
 
 ## Privacy model
