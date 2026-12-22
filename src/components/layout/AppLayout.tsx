@@ -1,4 +1,20 @@
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { PDF_TOOLS } from "../../data/pdfTools";
+
+const DEFAULT_TITLE = "Berkas: PDF Tools Without the Upload";
+
+function useDocumentTitle() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const tool = PDF_TOOLS.find((item) => item.route === pathname);
+    document.title = tool
+      ? `${tool.name} — Berkas`
+      : pathname === "/privacy"
+        ? "Privacy — Berkas"
+        : DEFAULT_TITLE;
+  }, [pathname]);
+}
 
 const navItems = [
   { label: "Merge PDF", to: "/tools/merge-pdf" },
@@ -13,6 +29,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   }`;
 
 export default function AppLayout() {
+  useDocumentTitle();
   return (
     <div className="flex min-h-screen flex-col">
       <a

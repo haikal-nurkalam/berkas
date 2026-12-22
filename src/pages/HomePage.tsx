@@ -76,19 +76,24 @@ export default function HomePage() {
   const normalizedQuery = query.trim().toLowerCase();
   const isFiltering = normalizedQuery !== "" || category !== "all";
 
+  const visibleTools = useMemo(
+    () => PDF_TOOLS.filter((tool) => tool.status !== "coming-soon"),
+    [],
+  );
+
   const filteredTools = useMemo(
     () =>
-      PDF_TOOLS.filter((tool) => {
+      visibleTools.filter((tool) => {
         if (category !== "all" && tool.category !== category) return false;
         if (!normalizedQuery) return true;
         const haystack =
           `${tool.name} ${tool.description} ${categoryLabel(tool.category)}`.toLowerCase();
         return haystack.includes(normalizedQuery);
       }),
-    [category, normalizedQuery],
+    [visibleTools, category, normalizedQuery],
   );
 
-  const featuredTools = PDF_TOOLS.filter((tool) => tool.featured);
+  const featuredTools = visibleTools.filter((tool) => tool.featured);
 
   const resetFilters = () => {
     setQuery("");

@@ -2,4 +2,20 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://berkas.heykals.com/</loc></url>
   <url><loc>https://berkas.heykals.com/privacy</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/merge-pdf</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/split-pdf</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/compress-pdf</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/organize-pdf</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/extract-pdf-pages</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/delete-pdf-pages</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/rotate-pdf</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/images-to-pdf</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/pdf-to-images</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/pdf-to-text</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/pdf-to-excel</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/pdf-to-csv</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/docx-to-pdf</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/remove-pdf-metadata</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/watermark-pdf</loc></url>
+  <url><loc>https://berkas.heykals.com/tools/add-page-numbers</loc></url>
 </urlset>

@@ -43,7 +43,7 @@ npm run dev
 |---|---|
 | Available | Merge PDF, Split PDF, Compress PDF, Organize PDF, Extract PDF Pages, Delete PDF Pages, Rotate PDF, Images to PDF, PDF to Images, PDF to Text, Remove PDF Metadata, Watermark PDF, Add Page Numbers |
 | Beta | PDF to Excel and PDF to CSV (simple tables, one sheet or CSV per page; scanned pages use local OCR), DOCX to PDF (pages are JPEG images; text is not selectable and layout may differ from Word) |
-| Coming soon (placeholder pages; PDF to Images already exports JPG, PNG, and WebP) | PDF to JPG, PDF to PNG, PDF to WebP, HTML to PDF |
+| Coming soon (hidden from the homepage catalog; placeholder pages still exist at their URLs; PDF to Images already exports JPG, PNG, and WebP) | PDF to JPG, PDF to PNG, PDF to WebP, HTML to PDF |
 
 ## Privacy model
 
@@ -61,21 +61,29 @@ Supported operations must process files locally in the browser. Do not add an up
 `tests/e2e/network-audit.spec.ts` runs these flows in Chrome:
 
 - Merge PDF
+- Split PDF
+- Images to PDF
+- Organize PDF
+- Extract PDF Pages
+- Delete PDF Pages
+- Rotate PDF
 - PDF to Images
 - Remove PDF Metadata
 - Watermark PDF
 - Add Page Numbers
 - PDF to Text
 - Compress PDF
+- PDF to Excel
+- PDF to CSV
 - DOCX to PDF
 
-For each flow the audit asserts that no file data leaves the browser: only same-origin static asset GET/HEAD requests with no request body, no file marker in URLs, no WebSocket or `sendBeacon` calls after interaction, and empty localStorage, sessionStorage, IndexedDB, and Cache Storage. Offline tests set the browser offline after the page has loaded and confirm processing and download still work: Merge PDF, Remove PDF Metadata, and Compress PDF (lossless cleanup) run offline right after page load; PDF to Images, Watermark PDF, Add Page Numbers, and PDF to Text run offline after their bundled PDF.js assets load. Compress PDF rasterize presets load bundled PDF.js assets on first use; the audit checks those requests are same-origin GETs with no body.
+For each flow the audit asserts that no file data leaves the browser: only same-origin static asset GET/HEAD requests with no request body, no file marker in URLs, no WebSocket or `sendBeacon` calls after interaction, and empty localStorage, sessionStorage, IndexedDB, and Cache Storage. Offline tests set the browser offline after the page has loaded and confirm processing and download still work: Merge PDF, Split PDF, Images to PDF, Remove PDF Metadata, and Compress PDF (lossless cleanup) run offline right after page load; Organize PDF, Extract/Delete/Rotate PDF, PDF to Images, Watermark PDF, Add Page Numbers, and PDF to Text run offline after their bundled PDF.js assets load. Compress PDF rasterize presets load bundled PDF.js assets on first use; the audit checks those requests are same-origin GETs with no body.
 
 DOCX to PDF loads `docx-preview`, `html2canvas`, and `jszip` on first use, removes drawings that point at external or missing images before rendering, strips external `href`/`src` values after rendering, and works offline after those assets load. The audit fixture contains an external hyperlink, an external image link, and an altChunk; none of those URLs is requested. Because html2canvas clones the page into a capture iframe, the browser re-requests the app's own static assets during conversion; the audit allows only same-origin `/assets/` GET/HEAD requests with no body.
 
-`tests/e2e/pdf-to-excel.spec.ts` covers PDF to Excel, PDF to CSV, and local OCR on a scanned table. It asserts that no external or body-carrying requests happen, and that localStorage, sessionStorage, and IndexedDB stay empty.
+`tests/e2e/pdf-to-excel.spec.ts` covers PDF to Excel, PDF to CSV, and local OCR on a scanned table. It asserts that no external or body-carrying requests happen, and that localStorage, sessionStorage, and IndexedDB stay empty. The main network audit covers Excel and CSV with a text table; OCR and password-protected PDFs are audited in that spec.
 
-Not covered yet: Split PDF, Images to PDF, Organize PDF, Extract/Delete/Rotate PDF, and PDF to Excel/PDF to CSV in `network-audit.spec.ts` are not in the main automated network audit. There is no service worker yet, so a cold offline reload is not supported (QA-02).
+There is no service worker yet, so a cold offline reload is not supported (QA-02).
 
 Run it with `npm run test:e2e`. Manual check: open DevTools Network, clear requests, select a test file, run the operation, confirm no file-sized request or document data leaves the browser, then repeat offline after the app has loaded.
 

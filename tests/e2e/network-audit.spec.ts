@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { PDFDocument, PDFName, StandardFonts } from "pdf-lib";
 import fs from "node:fs";
 import path from "node:path";
@@ -12,6 +12,8 @@ import { REMOTE_LINK_URL, createRemoteLinkedDocx } from "./docxFixtures";
 const MARKER = "PRIV-MARKER-7f3c9a";
 
 let fixtures: MergeFixtures;
+let tablePdf: string;
+let pixelPng: string;
 
 type RecordedRequest = {
   url: string;
@@ -20,8 +22,115 @@ type RecordedRequest = {
   postData: string | null;
 };
 
+type Audit = {
+  requests: RecordedRequest[];
+  websockets: string[];
+};
+
+async function startAudit(page: Page): Promise<Audit> {
+  const requests: RecordedRequest[] = [];
+  const websockets: string[] = [];
+  page.on("request", (request) => {
+    requests.push({
+      url: request.url(),
+      method: request.method(),
+      resourceType: request.resourceType(),
+      postData: request.postData(),
+    });
+  });
+  page.on("websocket", (socket) => websockets.push(socket.url()));
+  await page.addInitScript(() => {
+    const auditWindow = window as unknown as { __beacons: unknown[] };
+    auditWindow.__beacons = [];
+    const original = navigator.sendBeacon?.bind(navigator);
+    if (original) {
+      navigator.sendBeacon = (url, data) => {
+        auditWindow.__beacons.push({
+          url: String(url),
+          size: data instanceof Blob ? data.size : String(data ?? "").length,
+        });
+        return original(url, data);
+      };
+    }
+  });
+  return { requests, websockets };
+}
+
+function expectSameOriginReads(requests: RecordedRequest[], origin: string) {
+  for (const request of requests) {
+    if (/^(blob|data):/.test(request.url)) continue;
+    expect(new URL(request.url).origin).toBe(origin);
+    expect(["GET", "HEAD"]).toContain(request.method);
+    expect(request.postData).toBeNull();
+    expect(request.url).not.toContain(MARKER);
+  }
+}
+
+async function expectNoLeaks(
+  page: Page,
+  audit: Audit,
+  options: { allowAssetReads?: boolean } = {},
+) {
+  const afterInteraction = audit.requests.filter((request) => {
+    if (/^(blob|data):/.test(request.url)) return false;
+    if (/\/favicon\.svg$/.test(request.url)) return false;
+    if (!options.allowAssetReads) return true;
+    const url = new URL(request.url);
+    return !(
+      url.origin === new URL(page.url()).origin &&
+      url.pathname.startsWith("/assets/") &&
+      ["GET", "HEAD"].includes(request.method) &&
+      request.postData === null
+    );
+  });
+  expect(afterInteraction).toEqual([]);
+  expect(audit.websockets).toEqual([]);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __beacons: unknown[] }).__beacons,
+    ),
+  ).toEqual([]);
+  const storage = await page.evaluate(async () => ({
+    localStorage: localStorage.length,
+    sessionStorage: sessionStorage.length,
+    indexedDB: (await indexedDB.databases()).map((db) => db.name),
+    caches: await caches.keys(),
+  }));
+  expect(storage).toEqual({
+    localStorage: 0,
+    sessionStorage: 0,
+    indexedDB: [],
+    caches: [],
+  });
+}
+
 test.beforeAll(async () => {
   fixtures = await createMergeFixtures({ marker: MARKER });
+
+  tablePdf = path.join(fixtures.dir, "table.pdf");
+  const table = await PDFDocument.create({ updateMetadata: false });
+  const font = await table.embedFont(StandardFonts.Helvetica);
+  const tablePage = table.addPage([400, 300]);
+  tablePage.drawText("Model", { x: 40, y: 250, size: 12, font });
+  tablePage.drawText("Qty", { x: 150, y: 250, size: 12, font });
+  tablePage.drawText("Apple", { x: 40, y: 230, size: 12, font });
+  tablePage.drawText("2", { x: 150, y: 230, size: 12, font });
+  fs.writeFileSync(
+    tablePdf,
+    Buffer.concat([
+      Buffer.from(await table.save()),
+      Buffer.from(`\n%${MARKER}\n`, "latin1"),
+    ]),
+  );
+
+  pixelPng = path.join(fixtures.dir, "pixel.png");
+  fs.writeFileSync(
+    pixelPng,
+    Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  );
 });
 
 test.afterAll(() => {
@@ -1033,4 +1142,298 @@ test("DOCX to PDF sends no file data, strips remote content, and works offline a
     indexedDB: [],
     caches: [],
   });
+});
+
+test("Split PDF sends no file data and works offline after load", async ({
+  page,
+  context,
+}) => {
+  const audit = await startAudit(page);
+  await page.goto("/tools/split-pdf");
+  await expect(page.getByRole("button", { name: "Choose a file" })).toBeVisible();
+  const origin = new URL(page.url()).origin;
+  expect(audit.requests.length).toBeGreaterThan(0);
+  expectSameOriginReads(audit.requests, origin);
+  audit.requests.length = 0;
+
+  const queue = page.locator('ul[aria-label="PDF to split"] li');
+  await context.setOffline(true);
+  try {
+    await page.locator('input[type="file"]').setInputFiles(fixtures.bPdf);
+    await expect(queue.nth(0)).toContainText("Ready");
+    await page.getByRole("textbox", { name: "Page ranges" }).fill("1-2, 3");
+    await page.getByRole("button", { name: "Split PDF" }).click();
+    await expect(page.getByText("Your files are ready")).toBeVisible();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download b-page-3.pdf" }).click(),
+    ]);
+    const output = await PDFDocument.load(
+      fs.readFileSync(await download.path()),
+    );
+    expect(output.getPageCount()).toBe(1);
+  } finally {
+    await context.setOffline(false);
+  }
+
+  await page.getByRole("button", { name: "Process another file" }).click();
+  await expect(page.getByRole("button", { name: "Choose a file" })).toBeVisible();
+  await expectNoLeaks(page, audit);
+});
+
+test("Images to PDF sends no file data and works offline after load", async ({
+  page,
+  context,
+}) => {
+  const audit = await startAudit(page);
+  await page.goto("/tools/images-to-pdf");
+  await expect(page.getByRole("button", { name: "Choose files" })).toBeVisible();
+  const origin = new URL(page.url()).origin;
+  expect(audit.requests.length).toBeGreaterThan(0);
+  expectSameOriginReads(audit.requests, origin);
+  audit.requests.length = 0;
+
+  const queue = page.locator('ul[aria-label="Images to include"] li');
+  await context.setOffline(true);
+  try {
+    await page.locator('input[type="file"]').setInputFiles(pixelPng);
+    await expect(queue.nth(0)).toContainText("Ready");
+    await page.getByRole("button", { name: "Convert to PDF" }).click();
+    await expect(page.getByText("Your file is ready")).toBeVisible();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download pixel.pdf" }).click(),
+    ]);
+    const output = await PDFDocument.load(
+      fs.readFileSync(await download.path()),
+    );
+    expect(output.getPageCount()).toBe(1);
+  } finally {
+    await context.setOffline(false);
+  }
+
+  await page.getByRole("button", { name: "Process another file" }).click();
+  await expect(page.getByRole("button", { name: "Choose files" })).toBeVisible();
+  await expectNoLeaks(page, audit);
+});
+
+test("Organize PDF sends no file data and saves offline after thumbnails load", async ({
+  page,
+  context,
+}) => {
+  const audit = await startAudit(page);
+  await page.goto("/tools/organize-pdf");
+  await expect(page.getByRole("button", { name: "Choose a file" })).toBeVisible();
+  const origin = new URL(page.url()).origin;
+  expect(audit.requests.length).toBeGreaterThan(0);
+  expectSameOriginReads(audit.requests, origin);
+
+  const queue = page.locator('ul[aria-label="PDF to organize"] li');
+  await page.locator('input[type="file"]').setInputFiles(fixtures.bPdf);
+  await expect(queue.nth(0)).toContainText("Ready");
+  await expect(
+    page.getByRole("img", { name: "Thumbnail of page 1" }),
+  ).toBeVisible();
+  expectSameOriginReads(audit.requests, origin);
+  audit.requests.length = 0;
+
+  await context.setOffline(true);
+  try {
+    await page.getByRole("button", { name: "Rotate page 1 clockwise" }).click();
+    await page.getByRole("button", { name: "Save PDF" }).click();
+    await expect(page.getByText("Your file is ready")).toBeVisible();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download b-organized.pdf" }).click(),
+    ]);
+    const output = await PDFDocument.load(
+      fs.readFileSync(await download.path()),
+    );
+    expect(output.getPageCount()).toBe(3);
+    expect(output.getPages()[0].getRotation().angle).toBe(90);
+  } finally {
+    await context.setOffline(false);
+  }
+
+  await page.getByRole("button", { name: "Process another file" }).click();
+  await expect(page.getByRole("button", { name: "Choose a file" })).toBeVisible();
+  await expectNoLeaks(page, audit);
+});
+
+test("Extract PDF Pages sends no file data and extracts offline", async ({
+  page,
+  context,
+}) => {
+  const audit = await startAudit(page);
+  await page.goto("/tools/extract-pdf-pages");
+  await expect(page.getByRole("button", { name: "Choose a file" })).toBeVisible();
+  const origin = new URL(page.url()).origin;
+
+  const queue = page.locator('ul[aria-label="PDF to extract from"] li');
+  await page.locator('input[type="file"]').setInputFiles(fixtures.bPdf);
+  await expect(queue.nth(0)).toContainText("Ready");
+  await expect(
+    page.getByRole("img", { name: "Thumbnail of page 1" }),
+  ).toBeVisible();
+  expectSameOriginReads(audit.requests, origin);
+  audit.requests.length = 0;
+
+  await context.setOffline(true);
+  try {
+    await page.getByRole("textbox", { name: "Page range" }).fill("1-2");
+    await page.getByRole("button", { name: "Extract pages" }).click();
+    await expect(page.getByText("Your file is ready")).toBeVisible();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download b-extracted.pdf" }).click(),
+    ]);
+    const output = await PDFDocument.load(
+      fs.readFileSync(await download.path()),
+    );
+    expect(output.getPageCount()).toBe(2);
+  } finally {
+    await context.setOffline(false);
+  }
+
+  await page.getByRole("button", { name: "Process another file" }).click();
+  await expect(page.getByRole("button", { name: "Choose a file" })).toBeVisible();
+  await expectNoLeaks(page, audit);
+});
+
+test("Delete PDF Pages sends no file data and deletes offline", async ({
+  page,
+  context,
+}) => {
+  const audit = await startAudit(page);
+  await page.goto("/tools/delete-pdf-pages");
+  await expect(page.getByRole("button", { name: "Choose a file" })).toBeVisible();
+  const origin = new URL(page.url()).origin;
+
+  const queue = page.locator('ul[aria-label="PDF to delete from"] li');
+  await page.locator('input[type="file"]').setInputFiles(fixtures.bPdf);
+  await expect(queue.nth(0)).toContainText("Ready");
+  await expect(
+    page.getByRole("img", { name: "Thumbnail of page 1" }),
+  ).toBeVisible();
+  expectSameOriginReads(audit.requests, origin);
+  audit.requests.length = 0;
+
+  await context.setOffline(true);
+  try {
+    await page.getByRole("textbox", { name: "Page range" }).fill("2");
+    await page.getByRole("button", { name: "Delete pages" }).click();
+    await expect(page.getByText("Your file is ready")).toBeVisible();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download b-deleted.pdf" }).click(),
+    ]);
+    const output = await PDFDocument.load(
+      fs.readFileSync(await download.path()),
+    );
+    expect(output.getPageCount()).toBe(2);
+  } finally {
+    await context.setOffline(false);
+  }
+
+  await page.getByRole("button", { name: "Process another file" }).click();
+  await expect(page.getByRole("button", { name: "Choose a file" })).toBeVisible();
+  await expectNoLeaks(page, audit);
+});
+
+test("Rotate PDF sends no file data and rotates offline", async ({
+  page,
+  context,
+}) => {
+  const audit = await startAudit(page);
+  await page.goto("/tools/rotate-pdf");
+  await expect(page.getByRole("button", { name: "Choose a file" })).toBeVisible();
+  const origin = new URL(page.url()).origin;
+  expect(audit.requests.length).toBeGreaterThan(0);
+  expectSameOriginReads(audit.requests, origin);
+  audit.requests.length = 0;
+
+  const queue = page.locator('ul[aria-label="PDF to rotate"] li');
+  await context.setOffline(true);
+  try {
+    await page.locator('input[type="file"]').setInputFiles(fixtures.bPdf);
+    await expect(queue.nth(0)).toContainText("Ready");
+    await page.getByRole("button", { name: "Rotate PDF" }).click();
+    await expect(page.getByText("Your file is ready")).toBeVisible();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download b-rotated.pdf" }).click(),
+    ]);
+    const output = await PDFDocument.load(
+      fs.readFileSync(await download.path()),
+    );
+    expect(output.getPages().map((item) => item.getRotation().angle)).toEqual([
+      90, 90, 90,
+    ]);
+  } finally {
+    await context.setOffline(false);
+  }
+
+  await page.getByRole("button", { name: "Process another file" }).click();
+  await expect(page.getByRole("button", { name: "Choose a file" })).toBeVisible();
+  await expectNoLeaks(page, audit);
+});
+
+test("PDF to Excel sends no file data and only loads local assets", async ({
+  page,
+}) => {
+  const audit = await startAudit(page);
+  await page.goto("/tools/pdf-to-excel");
+  await expect(page.getByRole("button", { name: "Choose a file" })).toBeVisible();
+  const origin = new URL(page.url()).origin;
+  expectSameOriginReads(audit.requests, origin);
+  audit.requests.length = 0;
+
+  const queue = page.locator('ul[aria-label="PDF to extract tables"] li');
+  await page.locator('input[type="file"]').setInputFiles(tablePdf);
+  await expect(queue).toContainText("Ready");
+  expectSameOriginReads(audit.requests, origin);
+
+  await page.getByRole("button", { name: "Convert to Excel" }).click();
+  await expect(page.getByText("Your file is ready")).toBeVisible();
+  expectSameOriginReads(audit.requests, origin);
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download table.xlsx" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("table.xlsx");
+
+  await page.getByRole("button", { name: "Process another file" }).click();
+  await expect(page.getByRole("button", { name: "Choose a file" })).toBeVisible();
+  await expectNoLeaks(page, audit, { allowAssetReads: true });
+});
+
+test("PDF to CSV sends no file data and only loads local assets", async ({
+  page,
+}) => {
+  const audit = await startAudit(page);
+  await page.goto("/tools/pdf-to-csv");
+  await expect(page.getByRole("button", { name: "Choose a file" })).toBeVisible();
+  const origin = new URL(page.url()).origin;
+  expectSameOriginReads(audit.requests, origin);
+  audit.requests.length = 0;
+
+  const queue = page.locator('ul[aria-label="PDF to extract tables"] li');
+  await page.locator('input[type="file"]').setInputFiles(tablePdf);
+  await expect(queue).toContainText("Ready");
+  expectSameOriginReads(audit.requests, origin);
+
+  await page.getByRole("button", { name: "Convert to CSV" }).click();
+  await expect(page.getByText("Your file is ready")).toBeVisible();
+  expectSameOriginReads(audit.requests, origin);
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download table.csv" }).click(),
+  ]);
+  expect(fs.readFileSync(await download.path(), "utf8")).toContain("Apple");
+
+  await page.getByRole("button", { name: "Process another file" }).click();
+  await expect(page.getByRole("button", { name: "Choose a file" })).toBeVisible();
+  await expectNoLeaks(page, audit, { allowAssetReads: true });
 });
