@@ -67,7 +67,7 @@ export default function HeroFloatingChips() {
       className="pointer-events-none absolute inset-x-0 top-0 hidden h-[430px] xl:block"
     >
       <div className="relative mx-auto h-full max-w-6xl">
-        <div className="absolute left-0 top-6 h-full w-52">
+        <div className="absolute left-0 top-[68px] h-full w-52">
           <div
             className="absolute left-0 top-0 motion-safe:animate-hero-rise"
             style={{ animationDelay: "120ms" }}
@@ -91,7 +91,7 @@ export default function HeroFloatingChips() {
           </div>
         </div>
 
-        <div className="absolute right-0 top-6 h-full w-52">
+        <div className="absolute right-0 top-[68px] h-full w-52">
           <div
             className={`absolute right-0 top-0 ${bubbleClass} motion-safe:animate-hero-rise`}
             style={{ animationDelay: "160ms" }}

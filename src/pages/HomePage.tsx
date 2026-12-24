@@ -25,10 +25,11 @@ function ToolCard({ tool }: { tool: ToolDefinition }) {
   return (
     <Link
       to={tool.route}
-      className="group flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5 transition hover:border-slate-300 hover:shadow-sm"
+      className="group relative flex h-full min-h-52 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] backdrop-blur transition duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-[0_20px_45px_-28px_rgba(37,99,235,0.45)]"
     >
+      <span className="pointer-events-none absolute -right-12 -top-12 size-32 rounded-full bg-blue-100/0 blur-2xl transition-colors duration-300 group-hover:bg-blue-100/70" />
       <div className="flex items-start justify-between gap-3">
-        <span className="rounded-lg bg-slate-100 p-2 text-slate-700 transition-colors group-hover:bg-blue-50 group-hover:text-blue-700">
+        <span className="relative rounded-xl border border-slate-200/80 bg-white p-2.5 text-slate-700 shadow-sm transition-colors group-hover:border-blue-200 group-hover:bg-blue-50 group-hover:text-blue-700">
           <ToolIcon name={tool.icon} />
         </span>
         {badge && (
@@ -43,14 +44,15 @@ function ToolCard({ tool }: { tool: ToolDefinition }) {
           </span>
         )}
       </div>
-      <h3 className="mt-4 text-base font-semibold text-slate-900">
+      <h3 className="relative mt-5 text-base font-semibold text-slate-950">
         {tool.name}
       </h3>
-      <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+      <p className="relative mt-1.5 text-sm leading-relaxed text-slate-600">
         {tool.description}
       </p>
-      <span className="mt-auto pt-4 text-xs font-medium text-slate-500">
-        {categoryLabel(tool.category)}
+      <span className="relative mt-auto flex items-center justify-between pt-5 text-xs font-medium text-slate-500">
+        <span>{categoryLabel(tool.category)}</span>
+        <span aria-hidden="true" className="text-blue-600 opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100">→</span>
       </span>
     </Link>
   );
@@ -155,9 +157,12 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="tools" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6">
+      <section id="tools" className="relative scroll-mt-20 overflow-hidden border-b border-slate-200/80 bg-[linear-gradient(180deg,#f8fafc_0%,#ffffff_46%,#f8fafc_100%)]">
+        <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-20 size-[500px] -translate-x-1/2 rounded-full bg-blue-100/40 blur-3xl" />
+        <div className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
+          <div className="max-w-lg">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">Local PDF toolkit</p>
             <h2 className="text-2xl font-bold tracking-tight text-slate-900">
               Find a tool
             </h2>
@@ -188,7 +193,7 @@ export default function HomePage() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search tools, e.g. merge or compress"
-              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600"
+              className="w-full rounded-xl border border-slate-200 bg-white/90 py-2.5 pl-9 pr-3 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-blue-600"
             />
           </div>
         </div>
@@ -266,39 +271,43 @@ export default function HomePage() {
             </div>
           )}
         </div>
+        </div>
       </section>
 
-      <section className="border-t border-slate-200 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+      <section className="relative overflow-hidden bg-slate-950 text-white">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-32 size-[520px] rounded-full bg-blue-600/20 blur-3xl" />
+        <div className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+          <div className="grid gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:items-end">
           <div className="max-w-2xl">
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.16em] text-blue-300">Built differently</p>
+            <h2 className="max-w-xl text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
               Privacy is the product, not a setting.
             </h2>
-            <p className="mt-3 text-slate-600">
-               Every Berkas tool is built to run inside your browser. When you
+            <p className="mt-5 max-w-xl text-base leading-7 text-slate-300">
+              Every Berkas tool is built to run inside your browser. When you
               pick a file, it is read on your device and the result is created
               there too. Nothing is sent to a server, and nothing is stored
               after you close the tab.
             </p>
+            <Link
+              to="/privacy"
+              className="mt-8 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-blue-50"
+            >
+              See how Berkas works <span aria-hidden="true">→</span>
+            </Link>
           </div>
 
-          <dl className="mt-8 grid gap-6 sm:grid-cols-3">
+          <dl className="grid gap-3">
             {privacyPoints.map((point) => (
-              <div key={point.title}>
-                <dt className="font-semibold text-slate-900">{point.title}</dt>
-                <dd className="mt-1 text-sm leading-relaxed text-slate-600">
+              <div key={point.title} className="rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur-sm">
+                <dt className="flex items-center gap-3 font-semibold text-white"><span className="flex size-6 items-center justify-center rounded-full bg-emerald-400/15 text-xs text-emerald-300">✓</span>{point.title}</dt>
+                <dd className="mt-2 pl-9 text-sm leading-relaxed text-slate-400">
                   {point.body}
                 </dd>
               </div>
             ))}
           </dl>
-
-          <Link
-            to="/privacy"
-            className="mt-8 inline-block text-sm font-medium text-blue-700 hover:underline"
-          >
-            Read the privacy note →
-          </Link>
+          </div>
         </div>
       </section>
     </>
