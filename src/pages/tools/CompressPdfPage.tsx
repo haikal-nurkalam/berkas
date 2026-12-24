@@ -9,7 +9,8 @@ import { formatFileSize } from "../../lib/files/format";
 import { createQueueFile, type QueueFile } from "../../lib/files/queue";
 import {
   COMPRESS_FAILED_MESSAGE,
-  COMPRESS_PRESETS,
+  DEFAULT_COMPRESSION_LEVEL,
+  PRESET_OPTIONS,
   RASTER_WARNING_MESSAGE,
   compressPdf,
   compressedFileName,
@@ -29,7 +30,7 @@ const READ_FAILED_MESSAGE =
 export default function CompressPdfPage() {
   const [item, setItem] = useState<QueueFile | null>(null);
   const [pageCount, setPageCount] = useState<number | null>(null);
-  const [preset, setPreset] = useState<CompressPreset>("lossless");
+  const [preset, setPreset] = useState<CompressPreset>(DEFAULT_COMPRESSION_LEVEL);
   const [result, setResult] = useState<CompressPdfResult | null>(null);
   const [progress, setProgress] = useState<ToolProgressState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -121,7 +122,7 @@ export default function CompressPdfPage() {
     validationRun.current += 1;
     setItem(null);
     setPageCount(null);
-    setPreset("lossless");
+    setPreset(DEFAULT_COMPRESSION_LEVEL);
     setResult(null);
     setProgress(null);
     setError(null);
@@ -202,7 +203,7 @@ export default function CompressPdfPage() {
             <p className="mt-3 text-sm text-amber-900">
               {result.textSelectable
                 ? "Text remains selectable in your original file."
-                : "For text-based PDFs, try Lossless cleanup or keep the original file."}
+                : "For text-based PDFs, choose “Keep text, links, and forms” or keep the original file."}
             </p>
             <button
               type="button"
@@ -255,7 +256,7 @@ export default function CompressPdfPage() {
             </legend>
 
             <div className="mt-2 space-y-2">
-              {COMPRESS_PRESETS.map((option) => (
+              {PRESET_OPTIONS.map((option) => (
                 <label
                   key={option.value}
                   className="flex items-start gap-3 text-sm text-slate-800"
@@ -300,12 +301,8 @@ export default function CompressPdfPage() {
 
             <div className="mt-3 space-y-1 text-xs text-slate-500">
               <p>
-                Lossless cleanup removes metadata only; it cannot recompress
-                embedded images or fonts without rasterizing.
-              </p>
-              <p>
-                Rasterize presets convert pages to JPEG images at 80% quality
-                on a white background. Your original file is never changed.
+                Compression levels flatten every page to a JPEG on a white
+                background. Your original file is never changed.
               </p>
               <p>
                 A result is only offered when it is smaller than the original

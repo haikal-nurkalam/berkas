@@ -1,8 +1,9 @@
 # Compress PDF — Investigation & Preset Decision
 
 **Task:** PDF-13 (Investigate Compress PDF) / PDF-14 (Implement Compress PDF)  
-**Date:** 2026-12-17  
-**Status:** Investigation complete (PDF-13); implemented as PDF-14.
+**Date:** 2026-12-17, presets revised 2026-12-23  
+**Status:** Investigation complete (PDF-13); implemented as PDF-14; presets
+replaced by a lossless toggle plus three measured compression levels.
 
 ## Requirements being investigated
 
@@ -48,9 +49,10 @@ Strategies measured:
    then `save({ useObjectStreams: true })`.
 2. **Lossless + metadata cleanup** — same, plus delete the Info dictionary and
    the catalog `/Metadata` XMP stream.
-3. **Rasterize** — render each page with PDF.js on a white canvas at 150 or
-   96 DPI, encode JPEG at quality 80 or 60, rebuild a PDF with `pdf-lib` at the
-   original displayed page size (`<base>-compressed.pdf`).
+3. **Rasterize** — render each page with PDF.js on a white canvas, encode JPEG,
+   and rebuild a PDF with `pdf-lib` at the original displayed page size
+   (`<base>-compressed.pdf`). Measured combinations: 96/150/200 DPI at quality
+   60/70/80/85/90/92.
 
 Each output was checked by reloading with `pdf-lib` (page count) and by
 extracting text with PDF.js (`textChars` = non-whitespace characters; 0 means
@@ -58,36 +60,53 @@ text is no longer selectable).
 
 ## Results
 
+Shipped presets (run 2026-12-23, same fixtures):
+
 | Fixture | Strategy | Output | Change | Text chars | Time |
 |---|---|---:|---:|---:|---:|
-| `text-10p` (10.1 KB) | lossless | 10.1 KB | 0.0% | 33,071 | 112 ms |
-| | lossless + no metadata | 10.1 KB | 0.0% | 33,071 | 35 ms |
-| | raster 150 DPI q80 | 3,672.9 KB | **+36,095%** | 0 | 396 ms |
-| | raster 96 DPI q80 | 1,990.8 KB | **+19,518%** | 0 | 231 ms |
-| | raster 150 DPI q60 | 2,801.3 KB | **+27,506%** | 0 | 371 ms |
-| `vector-5p` (45.1 KB) | lossless | 45.1 KB | 0.0% | 65 | 33 ms |
-| | lossless + no metadata | 45.1 KB | 0.0% | 65 | 18 ms |
-| | raster 150 DPI q80 | 689.6 KB | **+1,429%** | 0 | 192 ms |
-| | raster 96 DPI q80 | 401.6 KB | **+790%** | 0 | 107 ms |
-| | raster 150 DPI q60 | 508.5 KB | **+1,027%** | 0 | 178 ms |
-| `scan-5p` (4,013.4 KB) | lossless | 4,013.4 KB | 0.0% | 0 | 11 ms |
-| | lossless + no metadata | 4,013.4 KB | 0.0% | 0 | 14 ms |
-| | raster 150 DPI q80 | 1,797.5 KB | **−55.2%** | 0 | 1,868 ms |
-| | raster 96 DPI q80 | 856.3 KB | **−78.7%** | 0 | 1,276 ms |
-| | raster 150 DPI q60 | 1,273.6 KB | **−68.3%** | 0 | 1,301 ms |
-| `mixed-3p` (1,220.8 KB) | lossless | 1,220.8 KB | 0.0% | 3,129 | 16 ms |
-| | lossless + no metadata | 1,220.8 KB | 0.0% | 3,129 | 17 ms |
-| | raster 150 DPI q80 | 825.5 KB | **−32.4%** | 0 | 558 ms |
-| | raster 96 DPI q80 | 412.6 KB | **−66.2%** | 0 | 470 ms |
-| | raster 150 DPI q60 | 582.1 KB | **−52.3%** | 0 | 543 ms |
-| `metadata` (26.9 KB) | lossless | 26.9 KB | 0.0% | 33,071 | 77 ms |
-| | lossless + no metadata | 10.2 KB | **−62.3%** | 33,071 | 72 ms |
-| | raster 150 DPI q80 | 3,672.9 KB | **+13,545%** | 0 | 690 ms |
-| | raster 96 DPI q80 | 1,990.8 KB | **+7,296%** | 0 | 417 ms |
+| `text-10p` (10.1 KB) | lossless + no metadata | 10.1 KB | 0.0% | 33,071 | 33 ms |
+| | high: 96 DPI q70 | 1,705.1 KB | **+16,703.5%** | 0 | 226 ms |
+| | balanced: 150 DPI q80 | 3,672.9 KB | **+36,095.3%** | 0 | 383 ms |
+| | low: 150 DPI q90 | 4,629.1 KB | **+45,518.5%** | 0 | 669 ms |
+| `vector-5p` (45.1 KB) | lossless + no metadata | 45.1 KB | 0.0% | 65 | 31 ms |
+| | high: 96 DPI q70 | 333.8 KB | **+639.9%** | 0 | 171 ms |
+| | balanced: 150 DPI q80 | 689.6 KB | **+1,428.6%** | 0 | 318 ms |
+| | low: 150 DPI q90 | 919.2 KB | **+1,937.5%** | 0 | 300 ms |
+| `scan-5p` (4,013.4 KB) | lossless + no metadata | 4,013.4 KB | 0.0% | 0 | 17 ms |
+| | high: 96 DPI q70 | 696.8 KB | **−82.6%** | 0 | 1,249 ms |
+| | balanced: 150 DPI q80 | 1,797.5 KB | **−55.2%** | 0 | 2,368 ms |
+| | low: 150 DPI q90 | 2,492.4 KB | **−37.9%** | 0 | 1,398 ms |
+| `mixed-3p` (1,220.8 KB) | lossless + no metadata | 1,220.8 KB | 0.0% | 3,129 | 16 ms |
+| | high: 96 DPI q70 | 338.7 KB | **−72.3%** | 0 | 445 ms |
+| | balanced: 150 DPI q80 | 825.5 KB | **−32.4%** | 0 | 544 ms |
+| | low: 150 DPI q90 | 1,143.9 KB | **−6.3%** | 0 | 529 ms |
+| `metadata` (26.9 KB) | lossless + no metadata | 10.2 KB | **−62.3%** | 33,071 | 52 ms |
+| | high: 96 DPI q70 | 1,705.1 KB | **+6,234.5%** | 0 | 393 ms |
+| | balanced: 150 DPI q80 | 3,672.9 KB | **+13,544.8%** | 0 | 667 ms |
+| | low: 150 DPI q90 | 4,629.1 KB | **+17,097.1%** | 0 | 655 ms |
+
+Rejected candidates (same run):
+
+| Fixture | Strategy | Output | Change | Why rejected |
+|---|---|---:|---:|---|
+| `scan-5p` | 200 DPI q90 | 3,886.8 KB | −3.2% | Almost no saving |
+| `mixed-3p` | 200 DPI q90 | 1,673.8 KB | **+37.1%** | Larger than the input |
+| `scan-5p` | 150 DPI q92 | 2,708.0 KB | −32.5% | Fine on scans |
+| `mixed-3p` | 150 DPI q92 | 1,244.6 KB | **+1.9%** | Larger than the input |
+| `scan-5p` | 96 DPI q80 | 856.3 KB | −78.7% | Superseded by 96 DPI q70 |
+| `scan-5p` | 150 DPI q60 | 1,273.6 KB | −68.3% | Superseded by 96 DPI q70 |
 
 All outputs loaded as valid PDFs with the same page count as the input.
 
+**Why the third level is 150 DPI q90, not 200 DPI.** A 200 DPI raster is close to
+the native resolution of the fixtures' embedded images (the scan is 200 DPI, the
+mixed photos are ~238 DPI effective), so re-encoding there saves almost nothing
+on scans (−3.2%) and *inflates* the mixed report (+37.1%). The only honest third
+rung is a quality step at 150 DPI, which still saves 37.9% on scans and 6.3% on
+mixed documents.
+
 ## Findings
+
 
 1. **`pdf-lib` re-save is size-neutral, not compression.** On every fixture the
    lossless re-save changed size by 0.0%. `pdf-lib` rewrites the object graph;
@@ -117,23 +136,34 @@ All outputs loaded as valid PDFs with the same page count as the input.
    quality/compatibility behavior that is harder to predict and test in the
    browser. They do not fit the current bundle and offline-asset budget.
 
-## Decision: v1 presets
+## Decision: presets
 
-Ship Compress PDF with three explicit presets. No generic "optimize" promise.
+Ship Compress PDF with four presets in one flat list: a lossless option plus
+three compression levels. No generic "optimize" promise. The levels are ordered
+by output size, and the labels carry the outcome so "high" cannot be read as
+"high quality".
 
-| Preset | Behavior | Text selectable? | Interactive content | When it helps |
-|---|---|---|---|---|
-| **Lossless cleanup** (default) | Remove Info metadata and XMP, save with `pdf-lib` | Yes | Preserved | PDFs with large metadata/XMP; otherwise small or no change |
-| **Rasterize — 150 DPI** | Render each page to JPEG q80, rebuild PDF | No | Removed | Scanned/image-heavy PDFs; balanced quality |
-| **Rasterize — 96 DPI** | Render each page to JPEG q80, rebuild PDF | No | Removed | Scanned/image-heavy PDFs; smallest output |
+| Preset | `value` | Behavior | Text selectable? | Interactive content | Measured on image-heavy PDFs |
+|---|---|---|---|---|---|
+| **Keep text, links, and forms (lossless)** | `lossless` | Remove Info metadata and XMP, save with `pdf-lib` | Yes | Preserved | 0.0% on normal PDFs; −62.3% on large XMP |
+| **High compression** | `raster-high` | 96 DPI, JPEG q70 | No | Removed | scan −82.6%, mixed −72.3% |
+| **Balanced** (default) | `raster-balanced` | 150 DPI, JPEG q80 | No | Removed | scan −55.2%, mixed −32.4% |
+| **Low compression** | `raster-low` | 150 DPI, JPEG q90 | No | Removed | scan −37.9%, mixed −6.3% |
 
-Rules for the tool implementation (PDF-14):
+Keeping text and compressing images are mutually exclusive: the lossless preset
+can only remove metadata, so it is a separate choice rather than a level.
+Combining "keep text" with real compression needs in-place image recompression,
+which is still future work. The default is `Balanced`, because the tool exists
+for scanned and image-heavy PDFs, where the lossless preset returns 0.0%.
 
-- **Warn before running rasterize presets:** "Rasterizing turns every page into
+Rules for the tool implementation:
+
+- **Warn before running a compression level:** "Rasterizing turns every page into
   a JPEG image. Text is no longer selectable, and links, forms, annotations,
   bookmarks, and attachments are removed. Text-heavy PDFs usually get larger."
-- **Show preset behavior up front:** lossless says text and vectors stay
-  intact; rasterize says text becomes non-selectable.
+  The warning is visible whenever a level is selected, including the default.
+- **Show preset behavior up front:** the lossless option says text and vectors
+  stay intact; each level says pages become images.
 - **Validate the output:** reload with `pdf-lib` and confirm the page count
   matches. The rasterize path renders the input through PDF.js first. If
   validation fails, show the standard creation error and keep the original
@@ -148,41 +178,44 @@ Rules for the tool implementation (PDF-14):
   whether text remains selectable.
 - **Output name:** `<base>-compressed.pdf`.
 - **Memory/time:** rasterizing renders one page at a time and releases the
-  canvas after each page. Warn when a job is large (for example, more than 20
-  pages at 150 DPI), following the PDF to Images thresholds.
-- **Limitations to state in the UI:** lossless cleanup only removes metadata;
-  rasterize loses selectable text and interactive content; in-place image
-  recompression is not available yet.
+  canvas after each page. Warn when a job is large (25M output pixels or more
+  than 20 pages, following the PDF to Images thresholds). At 150 DPI that is 12
+  A4 pages; at 96 DPI it is 21 pages.
+- **Limitations to state in the UI:** the lossless preset removes metadata only;
+  compression levels lose selectable text and interactive content; in-place
+  image recompression is not available yet.
 
 ## Acceptance criteria mapping
 
 | Criterion | How the decision covers it |
 |---|---|
-| Presets have real, defined behavior | Three presets above; no "auto magic" preset |
+| Presets have real, defined behavior | One lossless preset plus three measured levels; no "auto magic" preset |
 | Show original/result size and % change | `ResultPanel` with `originalSize`; result summary |
-| Document whether text remains selectable | Preset descriptions + result note (lossless: yes; rasterize: no) |
-| Warn about rasterization / interactive content loss | Amber warning shown when a rasterize preset is selected |
+| Document whether text remains selectable | Preset labels and descriptions + result note (lossless: yes; levels: no) |
+| Warn about rasterization / interactive content loss | Amber warning shown whenever a compression level is selected |
 | Never assume output is smaller | Size comparison after processing; "No smaller output" state when output >= input |
 | Do not claim success if larger or invalid | Success panel only for valid, smaller output; invalid output errors out |
 
-## Implementation (PDF-14)
+## Implementation
 
-- `src/lib/pdf/compressPdf.ts`: `COMPRESS_PRESETS` (`lossless`, `raster-150`,
-  `raster-96`), `compressPdf`, `compressPdfLossless` (reuses
+- `src/lib/pdf/compressPdf.ts`: `COMPRESS_PRESETS` (the three levels with `dpi`
+  and `quality`), `PRESET_OPTIONS` (lossless first, then the levels),
+  `DEFAULT_COMPRESSION_LEVEL`, `LOSSLESS_LABEL` / `LOSSLESS_DESCRIPTION`,
+  `getPresetSpec`, `compressPdf`, `compressPdfLossless` (reuses
   `removePdfMetadata`), `compressPdfRaster` (PDF.js render on a white
-  background, JPEG q80, `pdf-lib` rebuild at the displayed page size),
-  `getCompressMemoryWarning` (A4 estimate, 25M pixels or >20 pages),
+  background, per-level JPEG quality, `pdf-lib` rebuild at the displayed page
+  size), `getCompressMemoryWarning` (A4 estimate, 25M pixels or >20 pages),
   `compressedFileName`, and output validation by reloading with `pdf-lib`.
 - `src/lib/pdf/pdfjs.ts`: `renderPdfPage` accepts an optional `background`.
-- `src/pages/tools/CompressPdfPage.tsx`: single-file queue, preset radios,
-  rasterize warning and memory warning, progress, result panel with
-  before/after sizes and selectability note, or a "No smaller output" panel
-  with sizes and percentage change (no download offered) when the result is
-  not smaller.
-- `tests/e2e/compress-pdf.spec.ts` and the network audit cover lossless
-  cleanup, rasterize 96 DPI on a scan fixture, no-smaller output, invalid and
-  encrypted files, memory warning, offline lossless, and local-only pdf.js
-  assets for rasterize.
+- `src/pages/tools/CompressPdfPage.tsx`: single-file queue, one flat preset
+  radio list, rasterize warning and memory warning, progress, result panel with
+  before/after sizes and selectability note, or a "No smaller output" panel with
+  sizes and percentage change (no download offered) when the result is not
+  smaller.
+- `tests/e2e/compress-pdf.spec.ts` and the network audit cover the preset list,
+  lossless cleanup, high compression on a scan fixture, no-smaller output,
+  invalid and encrypted files, memory warning, offline lossless, and local-only
+  pdf.js assets for rasterize.
 
 ## Future work
 

@@ -918,6 +918,10 @@ test("Compress PDF sends no file data, works offline for lossless cleanup, and o
   const queue = page.locator('ul[aria-label="PDF to compress"] li');
   const compressButton = page.getByRole("button", { name: "Compress PDF" });
 
+  await page
+    .getByRole("radio", { name: /Keep text, links, and forms/ })
+    .check();
+
   await context.setOffline(true);
   try {
     await page.locator('input[type="file"]').setInputFiles(compressPdf);
@@ -952,7 +956,7 @@ test("Compress PDF sends no file data, works offline for lossless cleanup, and o
   // same-origin GETs with no request body and no file marker.
   await page.locator('input[type="file"]').setInputFiles(fixtures.aPdf);
   await expect(queue.first()).toContainText("Ready");
-  await page.getByRole("radio", { name: /Rasterize.*150 DPI/ }).check();
+  await page.getByRole("radio", { name: /Balanced/ }).check();
   requests.length = 0;
   await compressButton.click();
   await expect(

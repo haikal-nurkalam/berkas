@@ -12,8 +12,8 @@ import {
 } from "./pdfjs";
 import { removePdfMetadata } from "./removePdfMetadata";
 
-export type CompressPreset = "lossless" | "raster-150" | "raster-96";
-export type RasterPreset = "raster-150" | "raster-96";
+export type RasterPreset = "raster-high" | "raster-balanced" | "raster-low";
+export type CompressPreset = "lossless" | RasterPreset;
 
 export type CompressPdfResult = ToolResult & {
   originalSize: number;
@@ -24,45 +24,69 @@ export type CompressPdfResult = ToolResult & {
 };
 
 export type CompressPresetSpec = {
-  value: CompressPreset;
+  value: RasterPreset;
   label: string;
   description: string;
-  textSelectable: boolean;
-  rasterizes: boolean;
+  dpi: number;
+  quality: number;
 };
 
+/**
+ * Compression levels, ordered from smallest output to best quality.
+ * Measured on the fixtures in COMPRESS_PDF.md (JPEG q in 0–1).
+ */
 export const COMPRESS_PRESETS: CompressPresetSpec[] = [
   {
-    value: "lossless",
-    label: "Lossless cleanup",
+    value: "raster-high",
+    label: "High compression",
     description:
-      "Removes document metadata. Text, vectors, links, forms, and annotations stay intact.",
-    textSelectable: true,
-    rasterizes: false,
+      "Smallest file: 96 DPI, JPEG 70%. Best for scanned pages you only need to read on screen.",
+    dpi: 96,
+    quality: 0.7,
   },
   {
-    value: "raster-150",
-    label: "Rasterize — 150 DPI",
+    value: "raster-balanced",
+    label: "Balanced",
     description:
-      "Turns every page into a JPEG image. Best for scanned PDFs; balanced quality.",
-    textSelectable: false,
-    rasterizes: true,
+      "Recommended: 150 DPI, JPEG 80%. Readable on screen and still usable when printed.",
+    dpi: 150,
+    quality: 0.8,
   },
   {
-    value: "raster-96",
-    label: "Rasterize — 96 DPI",
+    value: "raster-low",
+    label: "Low compression",
     description:
-      "Turns every page into a smaller JPEG image. Best for scanned PDFs; lower quality.",
-    textSelectable: false,
-    rasterizes: true,
+      "Best quality: 150 DPI, JPEG 90%. Keeps more detail, so it saves less.",
+    dpi: 150,
+    quality: 0.9,
   },
 ];
 
-export const RASTER_DPI: Record<RasterPreset, number> = {
-  "raster-150": 150,
-  "raster-96": 96,
+export const DEFAULT_COMPRESSION_LEVEL: RasterPreset = "raster-balanced";
+
+export const LOSSLESS_LABEL = "Keep text, links, and forms (lossless)";
+export const LOSSLESS_DESCRIPTION =
+  "Removes document metadata only. Images and fonts are not recompressed, so the file usually shrinks by a few KB — or not at all.";
+
+export type CompressPresetOption = {
+  value: CompressPreset;
+  label: string;
+  description: string;
 };
-export const RASTER_JPEG_QUALITY = 0.8;
+
+/** Radio options in display order: the safe lossless path first, then levels. */
+export const PRESET_OPTIONS: CompressPresetOption[] = [
+  {
+    value: "lossless",
+    label: LOSSLESS_LABEL,
+    description: LOSSLESS_DESCRIPTION,
+  },
+  ...COMPRESS_PRESETS.map((preset) => ({
+    value: preset.value,
+    label: preset.label,
+    description: preset.description,
+  })),
+];
 
 export const RASTER_WARNING_MESSAGE =
   "Rasterizing turns every page into a JPEG image. Text is no longer selectable, and links, forms, annotations, bookmarks, and attachments are removed. Text-heavy PDFs usually get larger.";
@@ -80,6 +104,12 @@ export function isRasterPreset(preset: CompressPreset): preset is RasterPreset {
   return preset !== "lossless";
 }
 
+export function getPresetSpec(preset: RasterPreset): CompressPresetSpec {
+  const spec = COMPRESS_PRESETS.find((item) => item.value === preset);
+  if (!spec) throw new CompressPdfError(COMPRESS_FAILED_MESSAGE);
+  return spec;
+}
+
 export function compressedFileName(fileName: string): string {
   const base = fileName.replace(/\.pdf$/i, "").trim() || "document";
   return `${base}-compressed.pdf`;
@@ -94,7 +124,7 @@ export function getCompressMemoryWarning(
     width: 595.28,
     height: 841.89,
   }));
-  return getMemoryWarning(sizes, RASTER_DPI[preset]);
+  return getMemoryWarning(sizes, getPresetSpec(preset).dpi);
 }
 
 async function validateOutput(
@@ -156,10 +186,13 @@ export async function compressPdfLossless(
   );
 }
 
-async function canvasToJpeg(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+async function canvasToJpeg(
+  canvas: HTMLCanvasElement,
+  quality: number,
+): Promise<Uint8Array> {
   const blob = await new Promise<Blob | null>((resolve) => {
     try {
-      canvas.toBlob(resolve, "image/jpeg", RASTER_JPEG_QUALITY);
+      canvas.toBlob(resolve, "image/jpeg", quality);
     } catch {
       resolve(null);
     }
@@ -177,7 +210,8 @@ function rasterizeDocument(
   return (async () => {
     const pageCount = doc.numPages;
     if (pageCount < 1) throw new CompressPdfError(COMPRESS_FAILED_MESSAGE);
-    const scale = RASTER_DPI[preset] / 72;
+    const spec = getPresetSpec(preset);
+    const scale = spec.dpi / 72;
     const total = pageCount + 1;
 
     try {
@@ -203,7 +237,7 @@ function rasterizeDocument(
             scale,
             background: "#ffffff",
           });
-          jpegBytes = await canvasToJpeg(canvas);
+          jpegBytes = await canvasToJpeg(canvas, spec.quality);
         } finally {
           canvas.width = 0;
           canvas.height = 0;

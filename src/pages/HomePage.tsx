@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import ToolIcon from "../components/catalog/ToolIcon";
+import HeroFloatingChips from "../components/home/HeroFloatingChips";
+import HeroPreviewPanel from "../components/home/HeroPreviewPanel";
 import {
   CATEGORY_FILTERS,
   PDF_TOOLS,
@@ -102,22 +104,58 @@ export default function HomePage() {
 
   return (
     <>
-      <section className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-          <p className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600">
-            Local processing · No upload · No account required
-          </p>
-          <h1 className="mt-5 max-w-3xl text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
-            PDF tools without the upload.
-          </h1>
-          <p className="mt-4 max-w-2xl text-lg text-slate-600">
-            Merge, split, convert, and organize PDFs directly in your browser.
-            Your files stay on your device.
-          </p>
+      <section className="relative overflow-hidden border-b border-slate-200 bg-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[560px] bg-[radial-gradient(ellipse_65%_55%_at_50%_0%,rgba(37,99,235,0.08),transparent_72%)]"
+        />
+
+        <div className="relative mx-auto max-w-6xl px-4 pt-14 sm:px-6 sm:pt-20">
+          <HeroFloatingChips />
+
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+              <span className="flex size-1.5">
+                <span className="size-1.5 rounded-full bg-emerald-500 motion-safe:animate-ping" />
+              </span>
+              Local processing · No upload · No account
+            </p>
+
+            <h1 className="mt-6 text-balance text-[36px] font-bold leading-[1.05] tracking-[-0.035em] text-slate-950 sm:text-5xl lg:text-[52px]">
+              Every PDF tool you need.
+              <span className="block">Nothing leaves your device.</span>
+            </h1>
+
+            <p className="mx-auto mt-5 max-w-[34rem] text-pretty text-base leading-relaxed text-slate-600">
+              Merge, split, compress, convert, and organize PDFs right in your
+              tab. No upload, no account, no waiting.
+            </p>
+
+            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <a
+                href="#tools"
+                className="w-full rounded-full bg-slate-950 px-6 py-3 text-sm font-medium text-white shadow-[0_10px_24px_-14px_rgba(15,23,42,0.7)] transition-colors hover:bg-slate-800 sm:w-auto"
+              >
+                Browse {visibleTools.length} tools
+              </a>
+              <Link
+                to="/privacy"
+                className="w-full rounded-full border border-slate-200 bg-white px-6 py-3 text-sm font-medium text-slate-700 transition-colors hover:border-slate-300 hover:text-slate-900 sm:w-auto"
+              >
+                See how it works
+              </Link>
+            </div>
+
+            <p className="mt-4 text-xs text-slate-500">
+              No sign-up · No file leaves this tab
+            </p>
+          </div>
+
+          <HeroPreviewPanel />
         </div>
       </section>
 
-      <section id="tools" className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <section id="tools" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <h2 className="text-2xl font-bold tracking-tight text-slate-900">

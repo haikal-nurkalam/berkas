@@ -148,10 +148,24 @@ test("cleans metadata losslessly and downloads a smaller PDF", async ({
 
   const queue = page.locator('ul[aria-label="PDF to compress"] li');
   const compressButton = page.getByRole("button", { name: "Compress PDF" });
+  const lossless = page.getByRole("radio", {
+    name: /Keep text, links, and forms/,
+  });
+  const balanced = page.getByRole("radio", { name: /Balanced/ });
+
   await expect(compressButton).toBeDisabled();
+  await expect(balanced).toBeChecked();
+  await expect(lossless).not.toBeChecked();
+  await expect(page.getByRole("radio")).toHaveCount(4);
   await expect(
-    page.getByRole("radio", { name: /Lossless cleanup/ }),
-  ).toBeChecked();
+    page.getByText(/Rasterizing turns every page into a JPEG image/),
+  ).toBeVisible();
+
+  await lossless.check();
+  await expect(lossless).toBeChecked();
+  await expect(
+    page.getByText(/Rasterizing turns every page into a JPEG image/),
+  ).toHaveCount(0);
 
   await page.locator('input[type="file"]').setInputFiles(fixtures.reportPdf);
   await expect(queue).toHaveCount(1);
@@ -159,9 +173,6 @@ test("cleans metadata losslessly and downloads a smaller PDF", async ({
   await expect(queue.nth(0)).toContainText("Ready");
   await expect(page.getByText("This PDF has 2 pages.")).toBeVisible();
   await expect(compressButton).toBeEnabled();
-  await expect(
-    page.getByText(/Rasterizing turns every page into a JPEG image/),
-  ).toHaveCount(0);
 
   await compressButton.click();
   await expect(page.getByText("Your file is ready")).toBeVisible();
@@ -196,9 +207,10 @@ test("cleans metadata losslessly and downloads a smaller PDF", async ({
     page.getByRole("button", { name: "Choose a file" }),
   ).toBeVisible();
   await expect(compressButton).toBeDisabled();
+  await expect(balanced).toBeChecked();
   await expect(
-    page.getByRole("radio", { name: /Lossless cleanup/ }),
-  ).toBeChecked();
+    page.getByRole("radio", { name: /Keep text, links, and forms/ }),
+  ).not.toBeChecked();
   await expect(page.getByText("Your file is ready")).toHaveCount(0);
 });
 
@@ -213,7 +225,7 @@ test("rasterizes a scanned PDF to smaller JPEG pages and warns about lost text",
   await expect(queue.nth(0)).toContainText("Ready");
   await expect(page.getByText("This PDF has 1 page.")).toBeVisible();
 
-  await page.getByRole("radio", { name: /Rasterize.*96 DPI/ }).check();
+  await page.getByRole("radio", { name: /High compression/ }).check();
   await expect(
     page.getByText(/Rasterizing turns every page into a JPEG image/),
   ).toBeVisible();
@@ -278,7 +290,7 @@ test("shows a no-smaller warning instead of success, and validates files", async
   await expect(queue.nth(0)).toContainText("Ready");
   await expect(page.getByText("This PDF has 2 pages.")).toBeVisible();
 
-  await page.getByRole("radio", { name: /Rasterize.*150 DPI/ }).check();
+  await page.getByRole("radio", { name: /High compression/ }).check();
   await compressButton.click();
   await expect(
     page.getByRole("heading", { name: "No smaller output" }),
@@ -301,12 +313,13 @@ test("shows a no-smaller warning instead of success, and validates files", async
     page.getByRole("button", { name: "Choose a file" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("radio", { name: /Lossless cleanup/ }),
-  ).toBeChecked();
+    page.getByRole("radio", { name: /Keep text, links, and forms/ }),
+  ).not.toBeChecked();
+  await expect(page.getByRole("radio", { name: /Balanced/ })).toBeChecked();
 
   await page.locator('input[type="file"]').setInputFiles(fixtures.manyPdf);
   await expect(queue.nth(0)).toContainText("Ready");
-  await page.getByRole("radio", { name: /Rasterize.*150 DPI/ }).check();
+  await page.getByRole("radio", { name: /Balanced/ }).check();
   await expect(
     page.getByText(/This export is large: 12 pages at 150 DPI/),
   ).toBeVisible();

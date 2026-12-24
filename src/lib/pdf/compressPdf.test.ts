@@ -11,12 +11,14 @@ import {
   COMPRESS_PRESETS,
   COMPRESS_FAILED_MESSAGE,
   CompressPdfError,
-  RASTER_DPI,
+  DEFAULT_COMPRESSION_LEVEL,
+  PRESET_OPTIONS,
   RASTER_WARNING_MESSAGE,
   compressPdf,
   compressPdfLossless,
   compressedFileName,
   getCompressMemoryWarning,
+  getPresetSpec,
   isRasterPreset,
 } from "./compressPdf";
 
@@ -74,30 +76,50 @@ async function pageContent(
 }
 
 describe("compress presets", () => {
-  it("defines lossless and two rasterize presets", () => {
+  it("defines three compression levels from smallest to best quality", () => {
     expect(COMPRESS_PRESETS.map((preset) => preset.value)).toEqual([
-      "lossless",
-      "raster-150",
-      "raster-96",
+      "raster-high",
+      "raster-balanced",
+      "raster-low",
     ]);
-    const lossless = COMPRESS_PRESETS[0];
-    expect(lossless.textSelectable).toBe(true);
-    expect(lossless.rasterizes).toBe(false);
-    for (const preset of COMPRESS_PRESETS.slice(1)) {
-      expect(preset.textSelectable).toBe(false);
-      expect(preset.rasterizes).toBe(true);
-    }
-    expect(RASTER_DPI).toEqual({ "raster-150": 150, "raster-96": 96 });
+    expect(COMPRESS_PRESETS.map((preset) => preset.dpi)).toEqual([96, 150, 150]);
+    expect(COMPRESS_PRESETS.map((preset) => preset.quality)).toEqual([
+      0.7, 0.8, 0.9,
+    ]);
+    expect(DEFAULT_COMPRESSION_LEVEL).toBe("raster-balanced");
     expect(RASTER_WARNING_MESSAGE).toContain("Text is no longer selectable");
     expect(COMPRESS_FAILED_MESSAGE).toBe(
       "Something went wrong while creating the PDF. Your original file was not changed.",
     );
   });
 
+  it("looks up the spec for a compression level", () => {
+    expect(getPresetSpec("raster-high")).toMatchObject({ dpi: 96, quality: 0.7 });
+    expect(getPresetSpec("raster-low")).toMatchObject({
+      dpi: 150,
+      quality: 0.9,
+    });
+  });
+
+  it("lists the lossless option first, then the levels", () => {
+    expect(PRESET_OPTIONS.map((option) => option.value)).toEqual([
+      "lossless",
+      "raster-high",
+      "raster-balanced",
+      "raster-low",
+    ]);
+    expect(PRESET_OPTIONS[0].label).toContain("lossless");
+    for (const option of PRESET_OPTIONS) {
+      expect(option.label.length).toBeGreaterThan(0);
+      expect(option.description.length).toBeGreaterThan(0);
+    }
+  });
+
   it("detects rasterize presets", () => {
     expect(isRasterPreset("lossless")).toBe(false);
-    expect(isRasterPreset("raster-150")).toBe(true);
-    expect(isRasterPreset("raster-96")).toBe(true);
+    expect(isRasterPreset("raster-high")).toBe(true);
+    expect(isRasterPreset("raster-balanced")).toBe(true);
+    expect(isRasterPreset("raster-low")).toBe(true);
   });
 
   it("names the output from the input file", () => {
@@ -110,15 +132,15 @@ describe("compress presets", () => {
 
   it("warns only for large rasterize jobs", () => {
     expect(getCompressMemoryWarning("lossless", 100)).toBeNull();
-    expect(getCompressMemoryWarning("raster-150", 3)).toBeNull();
-    expect(getCompressMemoryWarning("raster-96", 12)).toBeNull();
-    expect(getCompressMemoryWarning("raster-150", 0)).toBeNull();
+    expect(getCompressMemoryWarning("raster-balanced", 3)).toBeNull();
+    expect(getCompressMemoryWarning("raster-high", 12)).toBeNull();
+    expect(getCompressMemoryWarning("raster-high", 0)).toBeNull();
 
-    const raster150 = getCompressMemoryWarning("raster-150", 12);
+    const raster150 = getCompressMemoryWarning("raster-balanced", 12);
     expect(raster150).toContain("12 pages at 150 DPI");
     expect(raster150).toContain("may use a lot of memory");
 
-    const raster96 = getCompressMemoryWarning("raster-96", 21);
+    const raster96 = getCompressMemoryWarning("raster-high", 21);
     expect(raster96).toContain("21 pages at 96 DPI");
   });
 });

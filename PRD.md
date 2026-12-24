@@ -97,11 +97,18 @@ Do not include Login or Sign up in v1.
 8. Privacy explanation
 9. Footer
 
-### Recommended hero copy
+### Hero
 
-**Headline:** PDF tools without the upload.  
-**Subheadline:** Merge, split, convert, and organize PDFs directly in your browser. Your files stay on your device.  
-**Trust line:** Local processing · No upload · No account required
+**Headline:** Every PDF tool you need. / Nothing leaves your device.  
+**Subheadline:** Merge, split, compress, convert, and organize PDFs right in your tab. No upload, no account, no waiting.  
+**Trust line (badge):** Local processing · No upload · No account  
+**Primary CTA:** Browse `<n>` tools → `#tools`, where `n` is derived from `PDF_TOOLS` (`status !== "coming-soon"`). Never hardcode the count.  
+**Secondary CTA:** See how it works → `/privacy`  
+**Micro line:** No sign-up · No file leaves this tab
+
+The brand line `PDF tools without the upload.` stays in `<title>`, the meta description, the OG tags, and the footer.
+
+**Hero visual:** `src/components/home/HeroFloatingChips.tsx` and `HeroPreviewPanel.tsx`. Chips replace user avatars: Berkas has no users to show, and any avatar photo would be an external request. Chips are file pills, tool icon circles, and micro-copy bubbles with example numbers, shown only at `xl` and above. The panel is one static example run (three files in, compressed result out), exposed as a single `role="img"` with an `aria-label`, not interactive, and labelled "Example" so it never reads as real user data.
 
 ### Categories
 

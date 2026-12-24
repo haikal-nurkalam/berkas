@@ -284,6 +284,12 @@ for (const [name, bytes] of fixtures) {
     [150, 80],
     [96, 80],
     [150, 60],
+    [96, 70],
+    [200, 90],
+    [200, 80],
+    [150, 92],
+    [150, 90],
+    [150, 85],
   ]) {
     t0 = performance.now();
     const out = await rasterize(bytes, dpi, q);
