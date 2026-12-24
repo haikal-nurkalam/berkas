@@ -67,6 +67,14 @@ type RawCell = {
 
 const TRANSACTION_DATE = /^\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?$/;
 
+const STATEMENT_HEADERS = [
+  /^(?:tanggal(?: transaksi)?)$/i,
+  /^keterangan$/i,
+  /^(?:cbg|cabang)$/i,
+  /^(?:mutasi|jumlah)$/i,
+  /^saldo$/i,
+];
+
 function joinCellItems(items: readonly GeometryItem[]): string {
   const lines: { y: number; items: GeometryItem[] }[] = [];
   for (const item of [...items].sort((a, b) => b.y - a.y || a.x - b.x)) {
@@ -86,6 +94,82 @@ function joinCellItems(items: readonly GeometryItem[]): string {
     )
     .filter(Boolean)
     .join("\n");
+}
+
+function findStatementHeaders(geometry: readonly GeometryItem[]): GeometryItem[] | null {
+  for (const dateHeader of geometry.filter((item) => STATEMENT_HEADERS[0].test(item.text))) {
+    const aligned = geometry.filter(
+      (item) => Math.abs(item.y - dateHeader.y) <= Math.max(3, dateHeader.height * 0.8),
+    );
+    const headers = STATEMENT_HEADERS.map((pattern) =>
+      aligned.find((item) => pattern.test(item.text)),
+    );
+    if (headers.every(Boolean)) return headers as GeometryItem[];
+  }
+  return null;
+}
+
+function buildHeaderDrivenTransactionRows(
+  geometry: readonly GeometryItem[],
+): string[][] | null {
+  const headers = findStatementHeaders(geometry);
+  if (!headers) return null;
+  // Use this stricter path for statements whose printed header exposes the
+  // compact CBG/MUTASI schema. Other statements keep the adaptive extractor.
+  if (!/^cbg$/i.test(headers[2].text) || !/^mutasi$/i.test(headers[3].text)) {
+    return null;
+  }
+  const starts = headers.map((item) => item.x);
+  const dateRight = Math.max(...geometry
+    .filter((item) => TRANSACTION_DATE.test(item.text) && item.x < starts[1])
+    .map((item) => item.x + item.width));
+  const boundaries = [
+    dateRight + 8,
+    starts[2] - 15,
+    starts[3] - 15,
+    starts[4] - Math.max(10, (starts[4] - starts[3]) * 0.2),
+  ];
+  const anchors = geometry
+    .filter(
+      (item) =>
+        item.y < headers[0].y - 2 &&
+        item.x < boundaries[0] &&
+        TRANSACTION_DATE.test(item.text),
+    )
+    .sort((a, b) => b.y - a.y);
+  if (anchors.length < 2) return null;
+
+  const rows: string[][] = [];
+  for (let index = 0; index < anchors.length; index += 1) {
+    const anchor = anchors[index];
+    const above = index === 0
+      ? Math.min(headers[0].y - 2, anchor.y + anchor.height * 0.8)
+      : anchor.y + anchor.height * 0.8;
+    const below = index === anchors.length - 1
+      ? Number.NEGATIVE_INFINITY
+      : anchors[index + 1].y + anchors[index + 1].height * 0.8;
+    const rowItems = geometry.filter(
+      (item) =>
+        item.y < above &&
+        item.y >= below &&
+        item.y < headers[0].y - 2 &&
+        item.height >= anchor.height * 0.7,
+    );
+    const cells = starts.map((_, column) =>
+      joinCellItems(
+        rowItems.filter((item) => {
+          const left = column === 0 ? Number.NEGATIVE_INFINITY : boundaries[column - 1];
+          const right = column === boundaries.length ? Number.POSITIVE_INFINITY : boundaries[column];
+          return item.x >= left && item.x < right;
+        }),
+      ),
+    );
+    cells[0] = anchor.text;
+    if (cells.slice(1).filter(Boolean).length >= 2) rows.push(cells);
+  }
+  return rows.length >= 2
+    ? [headers.map((header) => header.text), ...rows]
+    : null;
 }
 
 // Statements commonly render one logical transaction over several physical
@@ -203,7 +287,8 @@ export function buildTableRows(
 
   if (geometry.length === 0) return [];
 
-  const transactionRows = buildTransactionRows(geometry);
+  const transactionRows =
+    buildHeaderDrivenTransactionRows(geometry) ?? buildTransactionRows(geometry);
   if (transactionRows) return transactionRows;
 
   const medianHeight = median(geometry.map((item) => item.height));

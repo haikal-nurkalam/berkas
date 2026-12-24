@@ -107,6 +107,27 @@ describe("buildTableRows", () => {
       ["02/10", "TRSF E-BANKING DB\nPayment note", "5855", "3,750,000.00\nDB", "487,642,660.26"],
     ]);
   });
+
+  it("uses statement headers when descriptions contain visual subcolumns", () => {
+    const rows = buildTableRows([
+      item("TANGGAL", 33, 596), item("KETERANGAN", 164, 596),
+      item("CBG", 308, 596), item("MUTASI", 380, 596), item("SALDO", 500, 596),
+      item("01/10", 44, 562, 19, 7), item("TRSF E-BANKING DB", 89, 562, 71, 7),
+      item("3009/FTSCY/WS95051", 194, 562, 81, 7), item("16875000.00", 194, 550, 47, 7),
+      item("MAJU KARYA PLASTIN", 194, 526, 77, 7), item("16,875,000.00", 386, 562, 51, 7),
+      item("DB", 442, 562, 10, 7), item("1,033,640,625.50", 508, 562, 61, 7),
+      item("02/10", 44, 511, 19, 7), item("TRSF E-BANKING CR", 89, 511, 71, 7),
+      item("0210/FTSCY/WS95031", 194, 511, 80, 7), item("CUSTOMER NAME", 194, 499, 60, 7),
+      item("0253", 308, 511, 18, 7), item("850,000.00", 394, 511, 43, 7),
+      item("1,034,490,625.50", 508, 511, 61, 7),
+    ]);
+
+    expect(rows).toEqual([
+      ["TANGGAL", "KETERANGAN", "CBG", "MUTASI", "SALDO"],
+      ["01/10", "TRSF E-BANKING DB 3009/FTSCY/WS95051\n16875000.00\nMAJU KARYA PLASTIN", "", "16,875,000.00 DB", "1,033,640,625.50"],
+      ["02/10", "TRSF E-BANKING CR 0210/FTSCY/WS95031\nCUSTOMER NAME", "0253", "850,000.00", "1,034,490,625.50"],
+    ]);
+  });
 });
 
 describe("extractTablesFromPdf", () => {
