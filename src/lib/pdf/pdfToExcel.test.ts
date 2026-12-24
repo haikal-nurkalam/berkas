@@ -88,6 +88,25 @@ describe("buildTableRows", () => {
       [],
     );
   });
+
+  it("combines multiline bank statement transactions into logical rows", () => {
+    const rows = buildTableRows([
+      item("Tanggal", 36, 680), item("Keterangan", 104, 680),
+      item("Cabang", 331, 680), item("Jumlah", 371, 680), item("Saldo", 458, 680),
+      item("01/10", 36, 636), item("TRSF E-BANKING CR", 104, 650),
+      item("0110/FTSCY/WS95031 750000.00", 104, 636), item("DIAH NOVITASARI", 104, 622),
+      item("8990", 331, 636), item("750,000.00 CR", 371, 636), item("491,392,660.26", 458, 636),
+      item("02/10", 36, 580), item("TRSF E-BANKING DB", 104, 594),
+      item("Payment note", 104, 580), item("5855", 331, 580),
+      item("3,750,000.00", 371, 587), item("DB", 371, 573), item("487,642,660.26", 458, 580),
+    ]);
+
+    expect(rows).toEqual([
+      ["Tanggal Transaksi", "Keterangan", "Cabang", "Jumlah", "Saldo"],
+      ["01/10", "TRSF E-BANKING CR\n0110/FTSCY/WS95031 750000.00\nDIAH NOVITASARI", "8990", "750,000.00 CR", "491,392,660.26"],
+      ["02/10", "TRSF E-BANKING DB\nPayment note", "5855", "3,750,000.00\nDB", "487,642,660.26"],
+    ]);
+  });
 });
 
 describe("extractTablesFromPdf", () => {

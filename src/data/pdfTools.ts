@@ -250,7 +250,7 @@ export const PDF_TOOLS: ToolDefinition[] = [
       "Turn local HTML files or pasted HTML into a PDF in your browser, with documented layout limits.",
     category: "convert-pdf",
     icon: "code",
-    status: "coming-soon",
+    status: "beta",
     accepts: [".html", ".htm", "text/html"],
     route: "/tools/html-to-pdf",
     featured: false,

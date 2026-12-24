@@ -65,6 +65,97 @@ type RawCell = {
   endX: number;
 };
 
+const TRANSACTION_DATE = /^\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?$/;
+
+function joinCellItems(items: readonly GeometryItem[]): string {
+  const lines: { y: number; items: GeometryItem[] }[] = [];
+  for (const item of [...items].sort((a, b) => b.y - a.y || a.x - b.x)) {
+    const line = lines.find((candidate) => Math.abs(candidate.y - item.y) <= 3);
+    if (line) line.items.push(item);
+    else lines.push({ y: item.y, items: [item] });
+  }
+  return lines
+    .sort((a, b) => b.y - a.y)
+    .map((line) =>
+      line.items
+        .sort((a, b) => a.x - b.x)
+        .map((item) => item.text)
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
+    .filter(Boolean)
+    .join("\n");
+}
+
+// Statements commonly render one logical transaction over several physical
+// text lines. A date starts the row while branch, amount, and balance remain
+// in stable horizontal columns. Preserve that logical row before falling back
+// to the simpler baseline/gap table inference below.
+function buildTransactionRows(geometry: readonly GeometryItem[]): string[][] | null {
+  const anchors = geometry
+    .filter((item) => TRANSACTION_DATE.test(item.text))
+    .sort((a, b) => b.y - a.y);
+  if (anchors.length < 2) return null;
+
+  const candidates = anchors.map((anchor) => {
+    const aligned = geometry.filter(
+      (item) => Math.abs(item.y - anchor.y) <= Math.max(3, anchor.height * 0.8),
+    );
+    return { anchor, aligned };
+  });
+  const valid = candidates.filter(({ anchor, aligned }) => {
+    const right = aligned.filter((item) => item.x > anchor.x + anchor.width + 40);
+    return right.length >= 3;
+  });
+  if (valid.length < 2 || valid.length / anchors.length < 0.6) return null;
+
+  const starts = valid
+    .flatMap(({ anchor, aligned }) =>
+      aligned.filter((item) => item.x > anchor.x + anchor.width + 40).map((item) => item.x),
+    )
+    .sort((a, b) => a - b);
+  const clusters: number[][] = [];
+  for (const x of starts) {
+    const cluster = clusters.find((values) => Math.abs(median(values) - x) <= 14);
+    if (cluster) cluster.push(x);
+    else clusters.push([x]);
+  }
+  const columnStarts = clusters
+    .filter((cluster) => cluster.length >= Math.max(2, valid.length * 0.45))
+    .map(median)
+    .sort((a, b) => a - b);
+  if (columnStarts.length < 4) return null;
+  const starts5 = [median(valid.map(({ anchor }) => anchor.x)), ...columnStarts.slice(-4)];
+  const boundaries = starts5.slice(0, -1).map((start, index) => (start + starts5[index + 1]) / 2);
+
+  const rows: string[][] = [];
+  const sortedAnchors = valid.map(({ anchor }) => anchor).sort((a, b) => b.y - a.y);
+  const typicalRowGap = median(
+    sortedAnchors.slice(0, -1).map((anchor, index) => anchor.y - sortedAnchors[index + 1].y),
+  );
+  for (let index = 0; index < sortedAnchors.length; index += 1) {
+    const anchor = sortedAnchors[index];
+    const above = index === 0 ? anchor.y + typicalRowGap / 2 : (sortedAnchors[index - 1].y + anchor.y) / 2;
+    const below = index === sortedAnchors.length - 1 ? Number.NEGATIVE_INFINITY : (anchor.y + sortedAnchors[index + 1].y) / 2;
+    const rowItems = geometry.filter(
+      (item) => item.y < above && item.y >= below && item.height >= anchor.height * 0.75,
+    );
+    const cells = starts5.map((_, column) =>
+      joinCellItems(
+        rowItems.filter((item) => {
+          const left = column === 0 ? Number.NEGATIVE_INFINITY : boundaries[column - 1];
+          const right = column === boundaries.length ? Number.POSITIVE_INFINITY : boundaries[column];
+          return item.x >= left && item.x < right;
+        }),
+      ),
+    );
+    cells[0] = anchor.text;
+    if (cells.slice(1).filter(Boolean).length >= 3) rows.push(cells);
+  }
+  return rows.length >= 2 ? [["Tanggal Transaksi", "Keterangan", "Cabang", "Jumlah", "Saldo"], ...rows] : null;
+}
+
 export function normalizePages(pages: number[]): number[] {
   return [...new Set(pages)]
     .filter((page) => Number.isInteger(page) && page >= 1)
@@ -111,6 +202,9 @@ export function buildTableRows(
   }
 
   if (geometry.length === 0) return [];
+
+  const transactionRows = buildTransactionRows(geometry);
+  if (transactionRows) return transactionRows;
 
   const medianHeight = median(geometry.map((item) => item.height));
   const rowTolerance = Math.max(2, Math.min(6, medianHeight * 0.4));

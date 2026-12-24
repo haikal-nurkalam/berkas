@@ -34,6 +34,7 @@ const PdfToExcelPage = lazy(() => import("./pages/tools/PdfToExcelPage"));
 const PdfToCsvPage = lazy(() => import("./pages/tools/PdfToCsvPage"));
 const CompressPdfPage = lazy(() => import("./pages/tools/CompressPdfPage"));
 const DocxToPdfPage = lazy(() => import("./pages/tools/DocxToPdfPage"));
+const HtmlToPdfPage = lazy(() => import("./pages/tools/HtmlToPdfPage"));
 
 const toolFallback = (
   <p className="mx-auto max-w-3xl px-4 py-12 text-slate-600 sm:px-6">
@@ -165,6 +166,14 @@ export default function App() {
             element={
               <Suspense fallback={toolFallback}>
                 <CompressPdfPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="tools/html-to-pdf"
+            element={
+              <Suspense fallback={toolFallback}>
+                <HtmlToPdfPage />
               </Suspense>
             }
           />
